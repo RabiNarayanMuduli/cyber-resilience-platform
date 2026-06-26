@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Dict
 
 class IncidentResponseEngine:
@@ -24,7 +24,7 @@ class IncidentResponseEngine:
         Returns a list of execution logs.
         """
         execution_logs = []
-        timestamp = datetime.utcnow().isoformat()
+        timestamp = datetime.now(timezone.utc).isoformat()
 
         print(f"[{timestamp}] Executing IR Playbook for Score: {anomaly_score}")
 

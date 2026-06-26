@@ -5,8 +5,19 @@ import numpy as np
 
 class MitreRetriever:
     def __init__(self):
-        # Use the same model as ingestion for embedding consistency
-        self.model = SentenceTransformer('all-MiniLM-L6-v2')
+        # ✅ FIX: Lazy-initialize the model — do NOT load at import time.
+        # SentenceTransformer('all-MiniLM-L6-v2') blocks the main thread for
+        # several seconds and should only run when first needed, not at startup.
+        self._model = None
+
+    @property
+    def model(self) -> SentenceTransformer:
+        """Lazy loader: downloads and caches the model on first use."""
+        if self._model is None:
+            print("[INFO] Loading SentenceTransformer model (first use)...")
+            self._model = SentenceTransformer('all-MiniLM-L6-v2')
+            print("[OK] SentenceTransformer model loaded.")
+        return self._model
 
     def cosine_similarity(self, v1, v2) -> float:
         """Calculate cosine similarity between two vectors."""
@@ -23,13 +34,13 @@ class MitreRetriever:
         Retrieve the top-k MITRE techniques most similar to an anomaly description.
 
         Steps:
-          1. Embed the query string.
+          1. Embed the query string (triggers lazy model load if needed).
           2. Fetch all technique documents from MongoDB (fast for ~600 docs).
           3. Rank by cosine similarity.
           4. Return the top_k results with truncated descriptions to save bandwidth.
         """
 
-        # 1. Embed the query
+        # 1. Embed the query (model loaded lazily on first call)
         query_embedding = self.model.encode(anomaly_description).tolist()
 
         # 2. Fetch all techniques from MongoDB
@@ -73,5 +84,5 @@ class MitreRetriever:
         return top_results
 
 
-# Singleton instance — imported by routes
+# Singleton instance — model is NOT loaded until first get_top_techniques() call
 rag_retriever = MitreRetriever()

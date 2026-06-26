@@ -42,9 +42,9 @@ def load_model():
     if os.path.exists(MODEL_PATH):
         with open(MODEL_PATH, "rb") as f:
             ml_model = pickle.load(f)
-        print("✅ Isolation Forest model loaded successfully.")
+        print("[OK] Isolation Forest model loaded successfully.")
     else:
-        print("⚠️  isolation_forest.pkl not found. Run scripts/train_model.py first.")
+        print("[WARN] isolation_forest.pkl not found. Run scripts/train_model.py first.")
         ml_model = None
 
 # ---------------------------------------------------------------------------
@@ -163,3 +163,22 @@ async def detect_anomaly(log_data: NetworkLogInput, db=Depends(get_database)):
         "actions_triggered": response_actions_taken,
         "llm_insight": llm_insight,
     }
+
+
+# ---------------------------------------------------------------------------
+# GET /audit-logs — Fetch recent IR audit log entries
+# ---------------------------------------------------------------------------
+
+@router.get("/audit-logs", summary="Retrieve recent IR audit log entries")
+async def get_audit_logs(limit: int = 50, db=Depends(get_database)):
+    """
+    Returns the most recent incident response audit log entries from MongoDB,
+    sorted by timestamp descending (newest first).
+    """
+    cursor = db["audit_logs"].find(
+        {},
+        {"_id": 0}  # Exclude Mongo _id; include all other fields
+    ).sort("timestamp", -1).limit(limit)
+
+    logs = await cursor.to_list(length=limit)
+    return logs

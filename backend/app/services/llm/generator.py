@@ -54,7 +54,7 @@ def generate_threat_insight(anomaly_data: dict, mitre_context: list) -> dict:
 
     try:
         response = client.chat.completions.create(
-            model="llama3-8b-8192",  # Fast and cost-effective for hackathon
+            model="llama-3.1-8b-instant",  # Fast and cost-effective for hackathon
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},

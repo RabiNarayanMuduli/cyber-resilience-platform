@@ -1,0 +1,47 @@
+{
+    "directed": true,
+    "multigraph": false,
+    "graph": {},
+    "nodes": [
+        {
+            "group": "external",
+            "description": "External Threat Actor",
+            "id": "Attacker"
+        },
+        {
+            "group": "user_endpoint",
+            "description": "Compromised HR Laptop",
+            "id": "Workstation"
+        },
+        {
+            "group": "infrastructure",
+            "description": "Internal App Server",
+            "id": "Server"
+        },
+        {
+            "group": "critical_asset",
+            "description": "Customer PII Database",
+            "id": "Database"
+        }
+    ],
+    "edges": [
+        {
+            "action": "Phishing / Login",
+            "weight": 1,
+            "source": "Attacker",
+            "target": "Workstation"
+        },
+        {
+            "action": "Lateral Movement",
+            "weight": 2,
+            "source": "Workstation",
+            "target": "Server"
+        },
+        {
+            "action": "Data Exfiltration",
+            "weight": 3,
+            "source": "Server",
+            "target": "Database"
+        }
+    ]
+}

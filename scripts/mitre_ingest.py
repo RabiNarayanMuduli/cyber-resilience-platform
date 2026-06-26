@@ -3,9 +3,36 @@ import json
 from pymongo import MongoClient
 from sentence_transformers import SentenceTransformer
 
-# Setup MongoDB Connection
-client = MongoClient("mongodb://localhost:27017")
-db = client["cyber_resilience_db"]
+from pathlib import Path
+
+# Load MongoDB connection settings from backend/.env if available
+SCRIPT_DIR = Path(__file__).parent.resolve()
+ENV_PATH = SCRIPT_DIR.parent / "backend" / ".env"
+
+mongodb_url = "mongodb://localhost:27017"
+database_name = "cyber_resilience_db"
+
+if ENV_PATH.exists():
+    with open(ENV_PATH, "r") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if "=" in line:
+                key, val = line.split("=", 1)
+                key = key.strip()
+                val = val.strip().strip('"').strip("'")
+                if key == "MONGODB_URL":
+                    mongodb_url = val
+                elif key == "DATABASE_NAME":
+                    database_name = val
+
+# Print safety: mask connection credentials
+safe_url = mongodb_url.split('@')[-1] if '@' in mongodb_url else mongodb_url
+print(f"Connecting to MongoDB at: {safe_url} (DB: {database_name})")
+
+client = MongoClient(mongodb_url)
+db = client[database_name]
 collection = db["mitre_techniques"]
 
 
@@ -75,9 +102,9 @@ def load_and_embed_mitre_data():
     collection.delete_many({})
     if techniques:
         collection.insert_many(techniques)
-        print(f"✅ Ingestion complete! {len(techniques)} techniques stored.")
+        print(f"[OK] Ingestion complete! {len(techniques)} techniques stored.")
     else:
-        print("⚠️  No techniques found in the downloaded data. Check the MITRE source URL.")
+        print("[WARN] No techniques found in the downloaded data. Check the MITRE source URL.")
 
 
 if __name__ == "__main__":
