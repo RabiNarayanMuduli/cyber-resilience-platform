@@ -1,0 +1,26 @@
+# Core API framework
+fastapi
+uvicorn[standard]
+
+# Database
+motor
+pymongo
+
+# Data validation & settings
+pydantic
+pydantic-settings
+python-dotenv
+
+# Machine learning
+scikit-learn
+numpy
+pandas
+
+# NLP / Embeddings (for RAG retriever and MITRE ingestion)
+sentence-transformers
+
+# LLM API client (Groq)
+groq
+
+# HTTP client (used by mitre_ingest.py)
+requests
