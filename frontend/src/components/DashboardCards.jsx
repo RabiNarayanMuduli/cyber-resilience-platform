@@ -1,42 +1,42 @@
 import React from 'react';
 import { ShieldAlert, Activity, AlertTriangle, CheckCircle } from 'lucide-react';
 
-const metrics = [
-  { 
-    id: 1, 
-    title: "Global Threat Score", 
-    value: "84/100", 
-    subtitle: "+12% from last hour", 
-    icon: <ShieldAlert className="w-6 h-6 text-red-500" />,
-    border: "border-red-500"
-  },
-  { 
-    id: 2, 
-    title: "Anomalies Detected", 
-    value: "1,204", 
-    subtitle: "Past 24 hours", 
-    icon: <Activity className="w-6 h-6 text-blue-500" />,
-    border: "border-blue-500"
-  },
-  { 
-    id: 3, 
-    title: "Active Incidents", 
-    value: "3", 
-    subtitle: "Requires immediate attention", 
-    icon: <AlertTriangle className="w-6 h-6 text-amber-500" />,
-    border: "border-amber-500"
-  },
-  { 
-    id: 4, 
-    title: "Resolved Incidents", 
-    value: "45", 
-    subtitle: "Auto-mitigated by AI", 
-    icon: <CheckCircle className="w-6 h-6 text-emerald-500" />,
-    border: "border-emerald-500"
-  }
-];
+export const DashboardCards = ({ stats = {} }) => {
+  const metrics = [
+    {
+      id: 1,
+      title: "Global Threat Score",
+      value: stats.anomalies > 5 ? "HIGH" : stats.anomalies > 0 ? "MED" : "LOW",
+      subtitle: `${stats.anomalies || 0} anomalies detected`,
+      icon: <ShieldAlert className="w-6 h-6 text-red-500" />,
+      border: "border-red-500"
+    },
+    {
+      id: 2,
+      title: "Anomalies Detected",
+      value: stats.anomalies?.toLocaleString() || "0",
+      subtitle: "Since platform started",
+      icon: <Activity className="w-6 h-6 text-blue-500" />,
+      border: "border-blue-500"
+    },
+    {
+      id: 3,
+      title: "Active Incidents",
+      value: String(stats.active || 0),
+      subtitle: "Requires attention",
+      icon: <AlertTriangle className="w-6 h-6 text-amber-500" />,
+      border: "border-amber-500"
+    },
+    {
+      id: 4,
+      title: "Auto-Resolved",
+      value: String(stats.resolved || 0),
+      subtitle: "AI mitigated",
+      icon: <CheckCircle className="w-6 h-6 text-emerald-500" />,
+      border: "border-emerald-500"
+    }
+  ];
 
-export const DashboardCards = () => {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
       {metrics.map((metric) => (

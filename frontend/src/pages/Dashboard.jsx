@@ -1,12 +1,168 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { DashboardCards } from '../components/DashboardCards';
 import { AuditLogTable } from '../components/AuditLogTable';
-import { Shield, Activity, Clock } from 'lucide-react';
+import { AttackGraph } from '../components/AttackGraph';
+import { Shield, Activity, Clock, Zap, AlertTriangle } from 'lucide-react';
+import { detectAnomaly, fetchAuditLogs } from '../services/api';
+
+// Simulated APT attack scenarios for the demo
+const APT_SCENARIOS = [
+  {
+    label: "T1078 — Initial Access (SSH Brute Force)",
+    color: "amber",
+    payload: {
+      destination_port: 22,
+      flow_duration: 450000,
+      total_fwd_packets: 45,
+      total_bwd_packets: 50,
+      total_length_fwd_packets: 5400,
+      total_length_bwd_packets: 7500,
+      flow_bytes_per_s: 28666.67,
+      flow_packets_per_s: 211.11,
+      source_ip: "203.0.113.47",
+      endpoint_id: "CBSE-AUTH-SRV-01"
+    }
+  },
+  {
+    label: "T1021 — Lateral Movement (SMB)",
+    color: "orange",
+    payload: {
+      destination_port: 445,
+      flow_duration: 60000,
+      total_fwd_packets: 250,
+      total_bwd_packets: 180,
+      total_length_fwd_packets: 250000,
+      total_length_bwd_packets: 36000,
+      flow_bytes_per_s: 4766666.67,
+      flow_packets_per_s: 7166.67,
+      source_ip: "10.0.0.23",
+      endpoint_id: "CBSE-INTERNAL-SRV-02"
+    }
+  },
+  {
+    label: "T1041 — Data Exfiltration (HTTPS Burst)",
+    color: "red",
+    payload: {
+      destination_port: 443,
+      flow_duration: 3000000,
+      total_fwd_packets: 12000,
+      total_bwd_packets: 800,
+      total_length_fwd_packets: 16800000,
+      total_length_bwd_packets: 48000,
+      flow_bytes_per_s: 5616000.0,
+      flow_packets_per_s: 4266.67,
+      source_ip: "185.220.101.5",
+      endpoint_id: "CBSE-DB-SRV-03"
+    }
+  }
+];
+
+const colorMap = {
+  amber: { badge: "bg-amber-500/10 text-amber-400 border-amber-500/20", btn: "bg-amber-600 hover:bg-amber-500" },
+  orange: { badge: "bg-orange-500/10 text-orange-400 border-orange-500/20", btn: "bg-orange-600 hover:bg-orange-500" },
+  red: { badge: "bg-red-500/10 text-red-400 border-red-500/20", btn: "bg-red-600 hover:bg-red-500" },
+};
 
 const Dashboard = () => {
+  const [simulating, setSimulating] = useState(null);
+  const [lastResult, setLastResult] = useState(null);
+  const [mitreCards, setMitreCards] = useState([]);
+  const [timeline, setTimeline] = useState([]);
+  const [stats, setStats] = useState({ anomalies: 0, active: 0, resolved: 0 });
+
+  // Load stats from audit logs
+  useEffect(() => {
+    const loadStats = async () => {
+      try {
+        const logs = await fetchAuditLogs(200);
+        const anomalyLogs = logs.filter(l => l.confidence > 0.5);
+        const resolved = logs.filter(l => l.status === 'success').length;
+        setStats({
+          anomalies: anomalyLogs.length,
+          active: Math.max(0, anomalyLogs.length - resolved),
+          resolved
+        });
+      } catch { /* backend offline */ }
+    };
+    loadStats();
+    const interval = setInterval(loadStats, 10000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const addToTimeline = (entry) => {
+    setTimeline(prev => [entry, ...prev].slice(0, 6));
+  };
+
+  const handleSimulate = async (scenario) => {
+    setSimulating(scenario.label);
+    addToTimeline({
+      time: new Date().toLocaleTimeString(),
+      text: `Injecting: ${scenario.label}`,
+      color: 'blue'
+    });
+
+    try {
+      const result = await detectAnomaly(scenario.payload);
+      setLastResult({ scenario, result });
+
+      if (result.anomaly) {
+        // Update MITRE panel from LLM insight
+        if (result.llm_insight?.mapped_technique) {
+  const parts = result.llm_insight.mapped_technique.split(':');
+          setMitreCards([{
+            id: parts[0]?.trim() || 'T????',
+            name: parts[1]?.trim() || result.llm_insight.mapped_technique,
+            description: result.llm_insight.attack_explanation || ''
+          }]);
+        }
+
+        addToTimeline({
+          time: new Date().toLocaleTimeString(),
+          text: `⚡ Anomaly confirmed! Score: ${Math.round(result.score * 100)}%`,
+          color: 'red'
+        });
+
+        if (result.actions_triggered?.length > 0) {
+          addToTimeline({
+            time: new Date().toLocaleTimeString(),
+            text: `🛡️ IR executed: ${result.actions_triggered.join(', ')}`,
+            color: 'emerald'
+          });
+        }
+
+        setStats(prev => ({
+          anomalies: prev.anomalies + 1,
+          active: prev.active + 1,
+          resolved: prev.resolved
+        }));
+      } else {
+        addToTimeline({
+          time: new Date().toLocaleTimeString(),
+          text: `✅ Benign traffic — no threat detected`,
+          color: 'emerald'
+        });
+      }
+    } catch (err) {
+      addToTimeline({
+        time: new Date().toLocaleTimeString(),
+        text: `❌ Backend error — is the server running?`,
+        color: 'red'
+      });
+    } finally {
+      setSimulating(null);
+    }
+  };
+
+  const timelineColors = {
+    red: 'bg-red-500',
+    blue: 'bg-blue-500',
+    emerald: 'bg-emerald-500',
+    amber: 'bg-amber-500'
+  };
+
   return (
     <div className="min-h-screen bg-gray-900 text-gray-100 p-6 font-sans">
-      
+
       {/* Header */}
       <header className="mb-8 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -15,7 +171,7 @@ const Dashboard = () => {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-white">AI Cyber Resilience Platform</h1>
-            <p className="text-sm text-gray-400">System is actively monitoring network traffic.</p>
+            <p className="text-sm text-gray-400">Monitoring critical government infrastructure — CBSE / AIIMS scenario</p>
           </div>
         </div>
         <div className="flex items-center gap-2 px-4 py-2 bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 rounded-lg text-sm font-medium">
@@ -24,37 +180,96 @@ const Dashboard = () => {
         </div>
       </header>
 
-      {/* Top Row: Metric Cards */}
-      <DashboardCards />
+      {/* Live Metric Cards */}
+      <DashboardCards stats={stats} />
 
-      {/* Main Grid Layout */}
+      {/* APT Attack Simulator */}
+      <div className="mb-6 bg-gray-800 rounded-xl p-6 border border-gray-700 shadow-lg">
+        <div className="flex items-center gap-2 mb-4">
+          <Zap className="w-5 h-5 text-yellow-400" />
+          <h2 className="text-lg font-semibold text-white">APT Attack Simulator</h2>
+          <span className="text-xs text-gray-400 ml-2">— Inject a real attack and watch the AI respond</span>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {APT_SCENARIOS.map((scenario) => (
+            <button
+              key={scenario.label}
+              onClick={() => handleSimulate(scenario)}
+              disabled={simulating !== null}
+              className={`px-4 py-2.5 rounded-lg text-white text-sm font-medium transition-all
+                ${colorMap[scenario.color].btn}
+                ${simulating === scenario.label ? 'opacity-50 cursor-not-allowed animate-pulse' : ''}
+                ${simulating && simulating !== scenario.label ? 'opacity-40 cursor-not-allowed' : ''}
+              `}
+            >
+              {simulating === scenario.label ? '⏳ Simulating...' : `▶ ${scenario.label}`}
+            </button>
+          ))}
+        </div>
+
+        {/* Result display */}
+        {lastResult && (
+          <div className={`mt-4 p-4 rounded-lg border ${lastResult.result.anomaly
+            ? 'bg-red-500/10 border-red-500/20'
+            : 'bg-emerald-500/10 border-emerald-500/20'}`}>
+            <div className="flex items-center gap-2 mb-2">
+              <AlertTriangle className={`w-4 h-4 ${lastResult.result.anomaly ? 'text-red-400' : 'text-emerald-400'}`} />
+              <span className={`font-semibold text-sm ${lastResult.result.anomaly ? 'text-red-400' : 'text-emerald-400'}`}>
+                {lastResult.result.anomaly ? '🚨 ANOMALY CONFIRMED' : '✅ BENIGN TRAFFIC'}
+              </span>
+              <span className="text-gray-400 text-xs ml-auto">
+                Threat Score: {Math.round(lastResult.result.score * 100)}%
+              </span>
+            </div>
+            {lastResult.result.anomaly && lastResult.result.actions_triggered?.length > 0 && (
+              <p className="text-xs text-gray-300">
+                Actions taken: <span className="font-mono text-blue-400">{lastResult.result.actions_triggered.join(' → ')}</span>
+              </p>
+            )}
+            {lastResult.result.llm_insight?.attack_explanation && (
+              <p className="text-xs text-gray-400 mt-2 line-clamp-2">
+                {lastResult.result.llm_insight.attack_explanation}
+              </p>
+            )}
+            {lastResult.result.llm_insight?.predicted_next_step && (
+              <p className="text-xs text-amber-400 mt-1 line-clamp-1">
+                ⚠️ Next: {lastResult.result.llm_insight.predicted_next_step}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Left Column: MITRE & Timeline (Takes up 1/3 width on large screens) */}
+
+        {/* Left Column */}
         <div className="lg:col-span-1 space-y-6">
-          
+
           {/* MITRE ATT&CK Panel */}
           <div className="bg-gray-800 rounded-xl p-6 border border-gray-700 shadow-lg">
             <div className="flex items-center gap-2 mb-4">
               <Activity className="w-5 h-5 text-purple-400" />
               <h2 className="text-lg font-semibold text-white">MITRE ATT&CK Mapping</h2>
             </div>
-            <div className="space-y-4">
-              <div className="p-4 bg-gray-900/50 rounded-lg border border-gray-700">
-                <span className="text-xs font-mono text-purple-400 mb-1 block">T1003</span>
-                <h3 className="font-medium text-white mb-2">OS Credential Dumping</h3>
-                <p className="text-sm text-gray-400 line-clamp-3">
-                  Adversaries may attempt to dump credentials to obtain account login and credential material...
-                </p>
+            {mitreCards.length > 0 ? (
+              <div className="space-y-4">
+                {mitreCards.map((t, i) => (
+                  <div key={i} className="p-4 bg-gray-900/50 rounded-lg border border-gray-700">
+                    <span className="text-xs font-mono text-purple-400 mb-1 block">{t.id}</span>
+                    <h3 className="font-medium text-white mb-2">{t.name}</h3>
+                    <p className="text-sm text-gray-400 line-clamp-3">{t.description}</p>
+                  </div>
+                ))}
               </div>
-               <div className="p-4 bg-gray-900/50 rounded-lg border border-gray-700">
-                <span className="text-xs font-mono text-purple-400 mb-1 block">T1046</span>
-                <h3 className="font-medium text-white mb-2">Network Service Discovery</h3>
-                <p className="text-sm text-gray-400 line-clamp-3">
-                  Adversaries may attempt to get a listing of services running on remote hosts...
-                </p>
+            ) : (
+              <div className="space-y-4">
+                <div className="p-4 bg-gray-900/50 rounded-lg border border-gray-700">
+                  <span className="text-xs font-mono text-purple-400 mb-1 block">—</span>
+                  <p className="text-sm text-gray-500">Simulate an attack above to see live MITRE ATT&CK mapping here.</p>
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Timeline Panel */}
@@ -63,32 +278,27 @@ const Dashboard = () => {
               <Clock className="w-5 h-5 text-blue-400" />
               <h2 className="text-lg font-semibold text-white">Incident Timeline</h2>
             </div>
-            <div className="relative pl-4 border-l border-gray-700 space-y-6">
-              <div className="relative">
-                <div className="absolute -left-[21px] top-1 w-3 h-3 bg-red-500 rounded-full border-2 border-gray-800"></div>
-                <p className="text-xs text-gray-400 mb-1">10:21 AM</p>
-                <p className="text-sm text-white">Critical anomaly detected on endpoint SRV-DB-01.</p>
+            {timeline.length === 0 ? (
+              <p className="text-sm text-gray-500">No events yet. Simulate an attack to begin.</p>
+            ) : (
+              <div className="relative pl-4 border-l border-gray-700 space-y-5">
+                {timeline.map((event, i) => (
+                  <div key={i} className="relative">
+                    <div className={`absolute -left-[21px] top-1 w-3 h-3 ${timelineColors[event.color] || 'bg-gray-500'} rounded-full border-2 border-gray-800`}></div>
+                    <p className="text-xs text-gray-400 mb-1">{event.time}</p>
+                    <p className="text-sm text-white">{event.text}</p>
+                  </div>
+                ))}
               </div>
-              <div className="relative">
-                <div className="absolute -left-[21px] top-1 w-3 h-3 bg-blue-500 rounded-full border-2 border-gray-800"></div>
-                <p className="text-xs text-gray-400 mb-1">10:21 AM</p>
-                <p className="text-sm text-white">Llama 3 mapping threat to T1003.</p>
-              </div>
-              <div className="relative">
-                <div className="absolute -left-[21px] top-1 w-3 h-3 bg-emerald-500 rounded-full border-2 border-gray-800"></div>
-                <p className="text-xs text-gray-400 mb-1">10:22 AM</p>
-                <p className="text-sm text-white">IR Engine executed isolation protocol.</p>
-              </div>
-            </div>
+            )}
           </div>
-          
         </div>
 
-        {/* Right Column: Audit Logs (Takes up 2/3 width on large screens) */}
-        <div className="lg:col-span-2">
+        {/* Right Column — Audit Logs */}
+        <div className="lg:col-span-2 space-y-6">
           <AuditLogTable />
+          <AttackGraph />
         </div>
-
       </div>
     </div>
   );
