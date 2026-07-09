@@ -4,44 +4,52 @@
     "graph": {},
     "nodes": [
         {
+            "id": "Internet",
             "group": "external",
-            "description": "External Threat Actor",
-            "id": "Attacker"
+            "description": "External Threat Actor (APT)",
+            "x": 100,
+            "y": 200
         },
         {
+            "id": "CBSE-AUTH-SRV-01",
             "group": "user_endpoint",
-            "description": "Compromised HR Laptop",
-            "id": "Workstation"
+            "description": "Auth Server — SSH Brute Force Target",
+            "x": 250,
+            "y": 200
         },
         {
+            "id": "CBSE-INTERNAL-SRV-02",
             "group": "infrastructure",
-            "description": "Internal App Server",
-            "id": "Server"
+            "description": "Internal Server — SMB Lateral Movement",
+            "x": 400,
+            "y": 200
         },
         {
+            "id": "CBSE-DB-SRV-03",
             "group": "critical_asset",
-            "description": "Customer PII Database",
-            "id": "Database"
+            "description": "Database — Exfiltration Target",
+            "x": 550,
+            "y": 200
         }
     ],
     "edges": [
         {
-            "action": "Phishing / Login",
-            "weight": 1,
-            "source": "Attacker",
-            "target": "Workstation"
+            "source": "Internet",
+            "target": "CBSE-AUTH-SRV-01",
+            "action": "T1078: SSH Brute Force",
+            "phase": "initial_access"
         },
         {
-            "action": "Lateral Movement",
-            "weight": 2,
-            "source": "Workstation",
-            "target": "Server"
+            "source": "CBSE-AUTH-SRV-01",
+            "target": "CBSE-INTERNAL-SRV-02",
+            "action": "T1021: SMB Lateral Move",
+            "phase": "lateral_movement"
         },
         {
-            "action": "Data Exfiltration",
-            "weight": 3,
-            "source": "Server",
-            "target": "Database"
+            "source": "CBSE-INTERNAL-SRV-02",
+            "target": "CBSE-DB-SRV-03",
+            "action": "T1041: Data Exfiltration",
+            "phase": "exfiltration"
         }
     ]
 }

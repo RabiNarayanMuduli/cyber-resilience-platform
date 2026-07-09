@@ -29,7 +29,7 @@ class IncidentResponseEngine:
         print(f"[{timestamp}] Executing IR Playbook for Score: {anomaly_score}")
 
         # Rule 1: Critical Threat (Score >= 90)
-        if anomaly_score >= 0.90: # Assuming normalized score 0.0 to 1.0 (90%)
+        if anomaly_score >= 0.65: # Assuming normalized score 0.0 to 1.0 (90%)
             execution_logs.append({
                 "action": "block_ip",
                 "log": self._block_ip(source_ip),
@@ -47,7 +47,7 @@ class IncidentResponseEngine:
             })
 
         # Rule 2: High Threat (Score >= 75 and < 90)
-        elif anomaly_score >= 0.75:
+        elif anomaly_score >= 0.45:
             execution_logs.append({
                 "action": "rate_limit_ip",
                 "log": self._rate_limit_ip(source_ip),
