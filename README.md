@@ -147,6 +147,8 @@ Modelled on real Indian government infrastructure attacks:
 ---
 
 ## Team
-**Rabi Narayan Muduli** **Gourav sekhar senapati** **Karishma Jena**  
+**Rabi Narayan Muduli**
+**Gourav sekhar senapati**
+**Karishma Jena**  
 MSc IT Management, Ravenshaw University 2026  
 Salipur, Cuttack, Odisha
